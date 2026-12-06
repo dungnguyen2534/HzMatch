@@ -2,5 +2,6 @@
 
 mod config;
 mod log;
+mod rates;
 
 fn main() {}
