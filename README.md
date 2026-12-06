@@ -65,7 +65,7 @@ AutoHz handles the refresh rate. For the smoothest result, pair it with these se
 
 **Fullscreen mode:** *Borderless / windowed fullscreen* always uses the rate AutoHz sets. In *exclusive fullscreen*, some games pick their own refresh rate. If that happens, set the game's in-game refresh rate to match, or switch it to borderless.
 
-**Why doesn't AutoHz cap fps itself?** Capping fps from outside a game means injecting code into it (as RTSS does). That's complex, and anti-cheat systems can flag it and ban your account. AutoHz never touches the game process; it only changes a Windows display setting, so it's safe to use with any game.
+**Why doesn't AutoHz cap fps itself?** Capping fps from outside a game means injecting code into it (as RTSS does). That's complex, and anti-cheat systems can flag it and ban your account. AutoHz never injects into or modifies a game; it only changes a Windows display setting, so it's safe to use with any game.
 
 ---
 
@@ -136,7 +136,7 @@ This section is for the curious and for contributors.
 
 2. **Detecting games.** Every 2 seconds AutoHz takes a snapshot of running process names (`CreateToolhelp32Snapshot`). This is one cheap system call that doesn't touch or inject into any process. It compares the snapshot with the previous one to see which programs started or exited.
 
-3. **Switching.** When a game with a rule starts, AutoHz remembers the monitor's current rate as the **original**, tests the new mode with `CDS_TEST`, then applies it with `ChangeDisplaySettingsEx`. The switch is *dynamic* (not saved to the registry), so even a power cut can't leave you stuck at 60 Hz.
+3. **Switching.** When a game with a rule starts, AutoHz remembers your saved Windows refresh rate as the **original**, tests the new mode with `CDS_TEST`, then applies it with `ChangeDisplaySettingsEx`. The switch is *dynamic* (not saved to the registry), so even a power cut can't leave you stuck at 60 Hz.
 
 4. **Alt-Tab.** Switching away from the game doesn't change anything. The monitor stays at the game's rate until the game **exits**, which avoids repeated black screen flashes.
 
@@ -144,7 +144,7 @@ This section is for the curious and for contributors.
 
 6. **Crash safety.** The original rate is saved to `config.json` as soon as a monitor is overridden. If AutoHz is killed while a game runs, the next launch notices that the game is gone and restores the original.
 
-7. **Automatic remembering.** A Windows event hook (`SetWinEventHook`, event-driven, no polling) tracks the last app you were in and whether its window covers the whole monitor. When the refresh rate changes and AutoHz didn't cause it, the change came from you, so AutoHz saves it for that app if it was fullscreen. Mode changes made *by the game itself* (exclusive fullscreen) are ignored.
+7. **Automatic remembering.** A Windows event hook (`SetWinEventHook`, event-driven, no polling) tracks the last app you were in and whether its window covers the whole monitor. When a monitor's refresh rate changes **and** Windows saves it as the new default, the change came from you (Windows Settings and GPU control panels save it; AutoHz's own switches and a game switching modes in exclusive fullscreen don't). AutoHz then saves it for that app, but only if the app was fullscreen on that same monitor or already has a rule there.
 
 ### Files
 
@@ -186,7 +186,7 @@ The monitor doesn't offer that rate at its current resolution (for example after
 Usually, yes: AutoHz switches as soon as the game process starts, before the game goes fullscreen. A few games force their own refresh rate in exclusive fullscreen. Set the in-game refresh rate to match, or use borderless mode.
 
 **Is it safe with anti-cheat?**
-Yes. AutoHz never opens, reads or injects into game processes. It only reads the list of running process names and changes a Windows display setting.
+Yes. AutoHz never injects code into, reads the memory of, or modifies a game. It only reads the list of running process names, asks Windows for the exe name of the window in front (using the most limited query permission), and changes a Windows display setting.
 
 **Can I use it for non-games?**
 Sure. Any exe works, for example a video player at 48 Hz for 24 fps movies or 50 Hz for 25 fps content.

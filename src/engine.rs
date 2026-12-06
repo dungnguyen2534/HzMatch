@@ -19,6 +19,9 @@ pub struct MonitorState {
     pub id: String,
     pub name: String,
     pub current_hz: u32,
+    /// The user's saved Windows default (registry). Game switches are dynamic and never change
+    /// it, so it's the true baseline to restore. 0 = unknown.
+    pub registry_hz: u32,
     pub available: Vec<u32>,
 }
 
@@ -120,7 +123,11 @@ impl Engine {
                 continue;
             }
             if self.ovr_mut(&m.id).is_none() {
-                self.ovrs.push(Override { monitor_id: m.id.clone(), original_hz: m.current_hz, stack: Vec::new() });
+                // Baseline = the saved Windows default if known (a game may already have changed
+                // the live mode), else the current rate.
+                let original =
+                    if m.available.contains(&m.registry_hz) { m.registry_hz } else { m.current_hz };
+                self.ovrs.push(Override { monitor_id: m.id.clone(), original_hz: original, stack: Vec::new() });
             }
             let o = self.ovr_mut(&m.id).expect("just inserted");
             if o.stack.iter().any(|(e, _)| *e == exe) {
@@ -181,14 +188,16 @@ impl Engine {
     ) -> (Vec<Action>, Option<UndoToken>) {
         let none = (Vec::new(), None);
         let Some(fg) = fg else { return none };
-        if old_hz == new_hz || !fg.running {
+        if old_hz == new_hz || !fg.running || cfg.settings.paused {
             return none;
         }
         let exe = fg.exe.to_lowercase();
         let ignored = SHELL_EXES.contains(&exe.as_str())
             || cfg.settings.ignore.iter().any(|x| x.eq_ignore_ascii_case(&exe));
-        let has_rule = !cfg.rules_for(&exe).is_empty();
-        if ignored || !(fg.covers_monitor || has_rule) {
+        // Only for the monitor the game is on (fullscreen), or one it already has a rule for.
+        let has_rule_here = cfg.rules_for(&exe).iter().any(|r| r.monitor_id == mon.id);
+        let fullscreen_here = fg.covers_monitor && fg.monitor_id == mon.id;
+        if ignored || !(fullscreen_here || has_rule_here) {
             return none;
         }
         let previous = cfg.upsert_rule(Rule {
@@ -256,7 +265,7 @@ mod tests {
     use super::*;
 
     fn mon(id: &str, cur: u32) -> MonitorState {
-        MonitorState { id: id.into(), name: format!("Mon {id}"), current_hz: cur, available: vec![48, 50, 60, 75, 120, 144] }
+        MonitorState { id: id.into(), name: format!("Mon {id}"), current_hz: cur, registry_hz: 0, available: vec![48, 50, 60, 75, 120, 144] }
     }
 
     fn cfg_with(rules: &[(&str, &str, u32)]) -> Config {
@@ -479,5 +488,36 @@ mod tests {
         e.on_started("a.exe", &c, &[mon("m1", 144)]);
         e.on_started("b.exe", &c, &[mon("m1", 60)]);
         assert_eq!(e.active_app("m1").as_deref(), Some("b.exe"));
+    }
+
+    #[test]
+    fn start_uses_registry_rate_as_original() {
+        let mut e = Engine::new(&[]);
+        let c = cfg_with(&[("game.exe", "m1", 50)]);
+        let mut m = mon("m1", 60); // a game already changed the live mode
+        m.registry_hz = 144;
+        e.on_started("game.exe", &c, &[m]);
+        assert_eq!(e.saved()[0].original_hz, 144);
+    }
+
+    #[test]
+    fn manual_change_on_other_monitor_ignored() {
+        let mut e = Engine::new(&[]);
+        let mut c = cfg_with(&[("game.exe", "m1", 60)]);
+        // Game is fullscreen on m1; the user changes m2.
+        let (a, u) = e.on_manual_change(&mon("m2", 60), 144, 60, Some(&fg("game.exe", true)), &mut c);
+        assert!(a.is_empty() && u.is_none());
+        assert_eq!(c.rules.len(), 1);
+        assert!(!e.has_override("m2"));
+    }
+
+    #[test]
+    fn manual_change_ignored_while_paused() {
+        let mut e = Engine::new(&[]);
+        let mut c = Config::default();
+        c.settings.paused = true;
+        let (a, u) = e.on_manual_change(&mon("m1", 60), 144, 60, Some(&fg("game.exe", true)), &mut c);
+        assert!(a.is_empty() && u.is_none());
+        assert!(c.rules.is_empty());
     }
 }

@@ -44,16 +44,21 @@ pub struct Config {
     pub rules: Vec<Rule>,
     pub settings: Settings,
     pub overrides: Vec<SavedOverride>,
+    /// The file exists but couldn't be read (locked, permissions). Never overwrite it.
+    #[serde(skip)]
+    pub read_only: bool,
 }
 
 impl Config {
     /// Loads config. Missing file -> defaults. Corrupt file -> defaults, and the bad file is
     /// copied to `<name>.bak` so the user can recover it.
     pub fn load_from(path: &Path) -> Config {
-        let text = match std::fs::read_to_string(path) {
-            Ok(t) => t,
-            Err(_) => return Config::default(),
+        let bytes = match std::fs::read(path) {
+            Ok(b) => b,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Config::default(),
+            Err(_) => return Config { read_only: true, ..Config::default() },
         };
+        let text = String::from_utf8_lossy(&bytes);
         // Editors like Notepad may save a UTF-8 BOM.
         match serde_json::from_str::<Config>(text.trim_start_matches('\u{feff}')) {
             Ok(mut c) => {
@@ -73,6 +78,9 @@ impl Config {
 
     /// Atomic-ish save: write a temp file then rename over the target.
     pub fn save_to(&self, path: &Path) -> io::Result<()> {
+        if self.read_only {
+            return Err(io::Error::other("config.json could not be read at startup; not overwriting it"));
+        }
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
@@ -216,6 +224,25 @@ mod tests {
         assert!(c.settings.notifications);
         assert!(!c.settings.paused);
         assert!(c.rules.is_empty());
+    }
+
+    #[test]
+    fn invalid_utf8_backs_up_instead_of_silent_reset() {
+        let d = tempdir("ansi");
+        let p = d.join("config.json");
+        std::fs::write(&p, [b'{', 0xff, 0xfe, b'x']).unwrap();
+        assert_eq!(Config::load_from(&p).rules.len(), 0);
+        assert!(d.join("config.json.bak").exists());
+    }
+
+    #[test]
+    fn unreadable_config_is_never_overwritten() {
+        let d = tempdir("unreadable");
+        let p = d.join("config.json");
+        std::fs::create_dir_all(&p).unwrap(); // reading a directory fails like a locked file
+        let c = Config::load_from(&p);
+        assert!(c.read_only);
+        assert!(c.save_to(&p).is_err());
     }
 
     #[test]

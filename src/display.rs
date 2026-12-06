@@ -20,13 +20,15 @@ pub struct Monitor {
     pub h: u32,
     pub bpp: u32,
     pub hz: u32,
+    /// The rate saved as the Windows default (registry). Dynamic switches don't change it.
+    pub reg_hz: u32,
     pub rates: Vec<u32>,
     pub primary: bool,
 }
 
 impl Monitor {
     pub fn state(&self) -> MonitorState {
-        MonitorState { id: self.id.clone(), name: self.name.clone(), current_hz: self.hz, available: self.rates.clone() }
+        MonitorState { id: self.id.clone(), name: self.name.clone(), current_hz: self.hz, registry_hz: self.reg_hz, available: self.rates.clone() }
     }
 
     /// Label used in menus, e.g. `DELL U2720Q — 2560×1440 @ 144 Hz`.
@@ -95,12 +97,16 @@ fn query_paths() -> Vec<PathName> {
     out
 }
 
-fn current_mode(device: &[u16]) -> Option<DEVMODEW> {
+fn mode(device: &[u16], which: u32) -> Option<DEVMODEW> {
     unsafe {
         let mut dm: DEVMODEW = zeroed();
         dm.dmSize = size_of::<DEVMODEW>() as u16;
-        (EnumDisplaySettingsExW(device.as_ptr(), ENUM_CURRENT_SETTINGS, &mut dm, 0) != 0).then_some(dm)
+        (EnumDisplaySettingsExW(device.as_ptr(), which, &mut dm, 0) != 0).then_some(dm)
     }
+}
+
+fn current_mode(device: &[u16]) -> Option<DEVMODEW> {
+    mode(device, ENUM_CURRENT_SETTINGS)
 }
 
 fn all_modes(device: &[u16]) -> Vec<Mode> {
@@ -169,6 +175,7 @@ pub fn list_monitors() -> Vec<Monitor> {
                 h,
                 bpp,
                 hz: cur.dmDisplayFrequency,
+                reg_hz: mode(&dev_w, ENUM_REGISTRY_SETTINGS).map(|d| d.dmDisplayFrequency).unwrap_or(0),
                 rates,
                 primary: dd.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE != 0,
             });

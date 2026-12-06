@@ -43,7 +43,6 @@ pub struct State {
     pub engine: Engine,
     pub mons: Vec<Monitor>,
     running: HashSet<String>,
-    last_fg: Option<LastFg>,
     /// Rate changes AutoHz made itself: (monitor_id, hz), so WM_DISPLAYCHANGE ignores them.
     expected: Vec<(String, u32)>,
     undo: Option<(UndoToken, Instant)>,
@@ -52,6 +51,8 @@ pub struct State {
 thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
     static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
+    /// Kept outside `STATE` so the foreground hook still records it while STATE is busy.
+    static LAST_FG: RefCell<Option<LastFg>> = const { RefCell::new(None) };
 }
 
 /// Runs `f` with the app state. Returns None if the state is busy (re-entrant message during a
@@ -67,9 +68,22 @@ pub fn save(s: &mut State) {
     }
 }
 
-fn notify(s: &State, text: &str) {
+const UNDO_SUFFIX: &str = "Click to undo.";
+
+/// Shows a balloon. Any balloon other than the "Saved … Click to undo." one cancels a pending
+/// undo, because a click on it reports the same event (NIN_BALLOONUSERCLICK).
+fn balloon(s: &mut State, text: &str) {
+    if !text.ends_with(UNDO_SUFFIX) {
+        s.undo = None;
+    }
+    tray::balloon(s.hwnd, "AutoHz", text);
+}
+
+fn notify(s: &mut State, text: &str) {
     if s.cfg.settings.notifications {
-        tray::balloon(s.hwnd, "AutoHz", text);
+        balloon(s, text);
+    } else {
+        s.undo = None;
     }
 }
 
@@ -85,7 +99,7 @@ fn exec(s: &mut State, actions: Vec<Action>) {
                     Ok(()) => log::write(&format!("{name} -> {hz} Hz (persist={persist})")),
                     Err(e) => {
                         log::write(&e);
-                        tray::balloon(s.hwnd, "AutoHz", &format!("Couldn't switch {name} to {hz} Hz."));
+                        balloon(s, &format!("Couldn't switch {name} to {hz} Hz."));
                     }
                 }
                 switched = true;
@@ -133,11 +147,13 @@ fn tick(s: &mut State) {
     }
     // A game often goes fullscreen a moment after it gets focus: re-check.
     let fg = unsafe { GetForegroundWindow() };
-    if let Some(l) = &mut s.last_fg {
-        if l.hwnd == fg && !l.covers {
-            l.covers = procs::covers_monitor(fg);
+    LAST_FG.with(|c| {
+        if let Some(l) = c.borrow_mut().as_mut() {
+            if l.hwnd == fg && !l.covers {
+                l.covers = procs::covers_monitor(fg);
+            }
         }
-    }
+    });
 }
 
 fn display_states(s: &State) -> Vec<crate::engine::MonitorState> {
@@ -146,17 +162,16 @@ fn display_states(s: &State) -> Vec<crate::engine::MonitorState> {
 
 fn on_foreground(hwnd: HWND) {
     let Some(exe) = procs::exe_of_window(hwnd) else { return };
-    let ignored = crate::engine::SHELL_EXES.contains(&exe.as_str());
-    with_state(|s| {
-        if !ignored && !s.cfg.settings.ignore.iter().any(|x| x.eq_ignore_ascii_case(&exe)) {
-            s.last_fg = Some(LastFg { exe, hwnd, covers: procs::covers_monitor(hwnd) });
-        }
-    });
+    // (The user ignore list is applied later by the engine.)
+    if !crate::engine::SHELL_EXES.contains(&exe.as_str()) {
+        let covers = procs::covers_monitor(hwnd);
+        LAST_FG.with(|c| *c.borrow_mut() = Some(LastFg { exe, hwnd, covers }));
+    }
 }
 
 /// The user changed `m` from `old_hz` to `m.hz`: let the engine remember it for the last game.
 fn manual_change(s: &mut State, m: &Monitor, old_hz: u32) {
-    let fg = s.last_fg.as_ref().map(|l| {
+    let fg = LAST_FG.with(|c| c.borrow().as_ref().map(|l| {
         let alive = unsafe { IsWindow(l.hwnd) } != 0;
         Foreground {
             exe: l.exe.clone(),
@@ -164,7 +179,7 @@ fn manual_change(s: &mut State, m: &Monitor, old_hz: u32) {
             covers_monitor: l.covers || (alive && procs::covers_monitor(l.hwnd)),
             running: procs::running_exes().contains(&l.exe),
         }
-    });
+    }));
     let (acts, undo) = s.engine.on_manual_change(&m.state(), old_hz, m.hz, fg.as_ref(), &mut s.cfg);
     if let Some(u) = undo {
         s.undo = Some((u, Instant::now()));
@@ -174,7 +189,6 @@ fn manual_change(s: &mut State, m: &Monitor, old_hz: u32) {
 
 fn on_display_change(s: &mut State) {
     let new = display::list_monitors();
-    let fg_exe = procs::exe_of_window(unsafe { GetForegroundWindow() });
     for m in &new {
         let Some(old) = s.mons.iter().find(|o| o.id == m.id) else { continue };
         if old.hz == m.hz || old.w != m.w || old.h != m.h {
@@ -184,9 +198,9 @@ fn on_display_change(s: &mut State) {
             s.expected.remove(i);
             continue;
         }
-        // The game itself switching modes (exclusive fullscreen) is not a user choice.
-        let game_in_front = matches!((&s.last_fg, &fg_exe), (Some(l), Some(f)) if l.exe == *f);
-        if !game_in_front {
+        // A user change (Windows Settings, GPU control panel) is saved as the new Windows
+        // default. A game switching modes in exclusive fullscreen is not, so it's ignored.
+        if m.reg_hz != old.reg_hz && m.reg_hz == m.hz {
             let old_hz = old.hz;
             manual_change(s, m, old_hz);
         }
@@ -210,7 +224,7 @@ fn choose_rate(s: &mut State, mi: usize, ri: usize) {
     s.expected.push((m.id.clone(), hz));
     if let Err(e) = display::set_rate(&m.device, hz, persist) {
         log::write(&e);
-        tray::balloon(s.hwnd, "AutoHz", &format!("Couldn't switch {} to {hz} Hz.", m.name));
+        balloon(s, &format!("Couldn't switch {} to {hz} Hz.", m.name));
     }
     refresh_monitors(s);
 }
@@ -249,7 +263,7 @@ fn undo_last(s: &mut State) {
     };
     save(s);
     settings_ui::refresh();
-    tray::balloon(s.hwnd, "AutoHz", &msg);
+    balloon(s, &msg);
 }
 
 fn show_menu(hwnd: HWND) {
@@ -395,7 +409,6 @@ pub fn run(open_settings: bool) {
                 engine,
                 mons: display::list_monitors(),
                 running,
-                last_fg: None,
                 expected: Vec::new(),
                 undo: None,
             })
