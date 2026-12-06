@@ -20,11 +20,15 @@
 
 ## Why HzMatch?
 
-If your monitor doesn't support **VRR** (Variable Refresh Rate, sold as G-Sync or FreeSync), games only look smooth when the frame rate matches the monitor's refresh rate. A game running at 60 fps on a 100 Hz or 144 Hz screen shows frames for uneven lengths of time, so motion **stutters even when the fps counter says 60**. This problem is called bad *frame pacing*.
+If your monitor doesn't support **VRR** (Variable Refresh Rate, sold as G-Sync or FreeSync), it refreshes at a fixed rate. Motion only looks smooth when each frame stays on screen for the same amount of time, which happens when the game's frame rate matches the monitor's refresh rate. When they don't match (say 60 fps on a 144 Hz screen, or fps jumping between 70 and 110), frames are shown for uneven lengths of time and the game **stutters, even when the fps counter looks high**. This is called bad *frame pacing*.
 
-The fix is simple: **cap the game at 60 fps and set the monitor to 60 Hz.** Every frame then stays on screen for exactly one refresh, and motion is smooth. Doing this by hand in Windows Settings before and after every gaming session is tedious and easy to forget.
+**The fix:** cap the game at a frame rate your PC can hold steadily, and set the monitor to the same refresh rate. For example, 60 fps at 60 Hz. Use whatever your PC and monitor can handle: 50, 75, 100, 120, 144 Hz and so on.
 
-**HzMatch does it for you.** Tell it once that *"this game runs at 60 Hz"*. When the game starts, HzMatch switches that monitor to 60 Hz. When you close the game, it switches back to your normal refresh rate.
+**Why cap lower than your PC can run?** A steady frame rate with even frame pacing *feels* smoother than a higher one that keeps jumping around. As a bonus, your GPU runs cooler and quieter.
+
+Switching the refresh rate by hand in Windows Settings before and after every session is tedious and easy to forget.
+
+**HzMatch does it for you.** Tell it once which refresh rate each game should use. When the game starts, HzMatch switches that monitor to it. When you close the game, it switches back to your normal refresh rate.
 
 > **About this project.** HzMatch started as a personal need: I have a monitor without VRR and wanted smooth frame pacing in games without changing settings by hand every time. I built it with the help of [Claude](https://claude.ai) (Anthropic's AI assistant) and am sharing it in case it helps someone else with the same problem.
 
@@ -69,7 +73,7 @@ HzMatch handles the refresh rate. For the smoothest result, pair it with these s
 
 | Step | What to do | Why |
 |---|---|---|
-| 1 | **Pick a refresh rate the game can hold**, e.g. 60 Hz. If it can't hold 60, try 50 or 48 Hz if your monitor offers them. | If fps drops below the refresh rate, frames repeat and you get stutter again. |
+| 1 | **Pick a refresh rate the game can hold steadily** on your PC: 60, 75, 100, 144 Hz… If fps dips below it in heavy scenes, pick the next lower rate. | If fps drops below the refresh rate, frames repeat and you get stutter again. |
 | 2 | **Turn V-Sync ON in the game.** | Prevents tearing and locks each frame to one refresh. With a matching refresh rate, this gives perfect pacing. |
 | 3 | *(Optional)* **Cap fps to the same number** with the game's own limiter, **NVIDIA Control Panel → Max Frame Rate**, **AMD Radeon Chill / FRTC**, or **RTSS** (Scanline Sync gives the best results). | Reduces input lag from V-Sync and keeps frame times steady. |
 

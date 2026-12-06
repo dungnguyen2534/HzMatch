@@ -17,16 +17,26 @@ fn copy_into(dst: &mut [u16], s: &str) {
     dst[w.len()] = 0;
 }
 
+thread_local! {
+    /// Loaded icons by pixel size. Loaded once and reused: loading per use leaks GDI/USER handles.
+    static ICONS: std::cell::RefCell<Vec<(i32, HICON)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 /// The app icon (resource 1) at the given size, falling back to the stock application icon.
 pub fn app_icon(size: i32) -> HICON {
-    unsafe {
+    if let Some(h) = ICONS.with(|c| c.borrow().iter().find(|(s, _)| *s == size).map(|(_, h)| *h)) {
+        return h;
+    }
+    let h = unsafe {
         let h = LoadImageW(GetModuleHandleW(null()), 1 as _, IMAGE_ICON, size, size, LR_DEFAULTCOLOR);
         if h.is_null() {
             LoadIconW(std::ptr::null_mut(), IDI_APPLICATION)
         } else {
             h
         }
-    }
+    };
+    ICONS.with(|c| c.borrow_mut().push((size, h)));
+    h
 }
 
 fn base(hwnd: HWND) -> NOTIFYICONDATAW {

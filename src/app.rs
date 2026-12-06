@@ -363,6 +363,21 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             settings_ui::show();
             0
         }
+        // Closed by Windows or another program (taskkill, sign-out): restore monitors like Exit.
+        WM_CLOSE => {
+            quit(hwnd);
+            0
+        }
+        WM_QUERYENDSESSION => 1,
+        // Shutting down / restarting / signing out: put monitors back before the process ends.
+        WM_ENDSESSION if wp != 0 => {
+            with_state(|s| {
+                let a = s.engine.take_all();
+                exec(s, a);
+                save(s);
+            });
+            0
+        }
         WM_DESTROY => {
             PostQuitMessage(0);
             0
