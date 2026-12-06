@@ -427,6 +427,13 @@ pub fn run(open_settings: bool) {
         });
         procs::install_foreground_hook(on_foreground);
         SetTimer(hwnd, TIMER_ID, POLL_MS, None);
+        // Start with Windows is on by default: HzMatch is only useful while it's running.
+        // (Only on a brand-new install; afterwards the user's choice is kept.)
+        if first_run {
+            if let Err(e) = autostart::set(true) {
+                log::write(&e);
+            }
+        }
         autostart::refresh();
         log::write("started");
 
@@ -434,7 +441,7 @@ pub fn run(open_settings: bool) {
             settings_ui::show();
         }
         if first_run {
-            tray::balloon(hwnd, "HzMatch is running", "It lives in the tray (^ by the clock). Click the icon to switch refresh rates.");
+            tray::balloon(hwnd, "HzMatch is running", "It runs in the background from the tray (^ by the clock) and starts with Windows. Click the icon for options.");
         }
 
         let mut msg: MSG = zeroed();

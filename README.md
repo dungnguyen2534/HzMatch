@@ -43,8 +43,8 @@ The fix is simple: **cap the game at 60 fps and set the monitor to 60 Hz.** Ever
 ## Quick start
 
 1. **Download** `HzMatch.exe` from the [latest release](https://github.com/dungnguyen2534/HzMatch/releases/latest) and put it somewhere permanent (for example `C:\Tools\HzMatch\`). On a Windows-on-ARM laptop (Snapdragon), get `HzMatch-arm64.exe` instead.
-2. **Run it.** The Settings window opens and an HzMatch icon appears in the tray (the `^` area next to the clock).
-3. **Click "Add game…"**, pick your game (or type its `.exe` name), choose the monitor and refresh rate, then click **Save**. Tick **Start with Windows** so it's always ready.
+2. **Run it.** The Settings window opens and an HzMatch icon appears in the system tray (click the `^` next to the clock; see [Tray icon](#tray-icon) to keep it visible).
+3. **Click "Add game…"**, pick your game (or type its `.exe` name), choose the monitor and refresh rate, then click **Save**. That's all: HzMatch keeps running in the background and **starts with Windows automatically**, so it's always ready.
 
 That's it. Launch the game and the monitor switches automatically.
 
@@ -85,22 +85,41 @@ HzMatch handles the refresh rate. For the smoothest result, pair it with these s
 
 ### Tray icon
 
-Click the HzMatch tray icon to open its menu:
+HzMatch runs in the background with no window, as an icon in the **system tray**: the notification area next to the clock. On Windows 11, new tray icons start in the hidden section:
+
+1. Click the **`^`** arrow next to the clock.
+2. Look for the HzMatch icon: a dark square with a monitor and a blue wave.
+
+**To keep it always visible**, drag the icon from the `^` panel onto the taskbar. Or go to **Settings → Personalization → Taskbar → Other system tray icons** and turn **HzMatch** on.
+
+**Hover** over the icon to see every monitor's current refresh rate, e.g. `HzMatch — Your Monitor 144 Hz, Built-in display 120 Hz`.
+
+**Left- or right-click** the icon to open its menu:
 
 ```
-VA24EHF — 1920×1080 @ 100 Hz          ▸   ○ 50 Hz
-Built-in display — 1920×1080 @ 120 Hz ▸   ● 60 Hz
+Your Monitor — 1920×1080 @ 144 Hz     ▸   ○ 50 Hz
+Built-in display — 1920×1080 @ 120 Hz ▸   ○ 60 Hz
 ─────────────────────────────────         ○ 75 Hz
 Pause auto-switching                      ○ 100 Hz
-Start with Windows ✓
+Start with Windows ✓                      ● 144 Hz
 Settings…
 ─────────────────────────────────
 Exit
 ```
 
-- **Monitor submenus:** switch any monitor's refresh rate instantly. While a game controls a monitor, its name appears next to it (e.g. `· re9.exe`).
-- **Pause auto-switching:** HzMatch stops switching and restores your normal rates until you un-pause.
-- Hover over the icon to see every monitor's current refresh rate.
+*"Your Monitor" stands for your monitor's real name (e.g. `DELL S2721DGF`). Each connected monitor gets its own submenu listing only the refresh rates it supports.*
+
+| Menu item | What it does |
+|---|---|
+| **Monitor submenus** | Switch that monitor's refresh rate right away. While a game controls a monitor, the game's name appears next to it (e.g. `· re9.exe`). If you pick a rate while a game fills the screen, HzMatch saves that rate for the game (see [Automatic remembering](#automatic-remembering)). |
+| **Pause auto-switching** | HzMatch stops switching and restores your normal refresh rates. Click again to resume. |
+| **Start with Windows** | Starts HzMatch quietly in the tray when you log in. **On by default**; untick it to start HzMatch only when you want. |
+| **Settings…** | Opens the Settings window to add, edit or remove games. |
+| **Exit** | Restores your normal refresh rates and closes HzMatch. |
+
+**Notifications:** HzMatch shows a small, silent Windows notification when it switches a monitor or saves a rate for a game. If it says *"Saved 60 Hz for re9.exe. Click to undo."*, clicking it within 30 seconds removes that saved rule. You can turn them off by unticking **Show notifications** in HzMatch's own Settings window (tray menu → **Settings…**).
+
+**Can't find the icon?** Run `HzMatch.exe` again. It won't start a second copy; it opens the Settings window of the one already running.
 
 ### Settings window
 
@@ -109,9 +128,9 @@ Exit
 - **Monitors:** every connected monitor, its resolution, current refresh rate, and which game (if any) controls it right now.
 - **Game rules:** the games HzMatch watches. Click **Add game…** to add one. You can pick from apps that are running or type the exe name. Double-click a rule to edit it.
 - **Show notifications:** a small, silent Windows notification when HzMatch switches or saves something.
-- **Start with Windows:** HzMatch starts quietly in the tray when you log in.
+- **Start with Windows:** HzMatch starts quietly in the tray when you log in (on by default).
 
-Running `HzMatch.exe` again while it's already running opens this window.
+Closing this window does **not** quit HzMatch: it keeps running in the background from the tray. To quit, use **Exit** in the tray menu. Running `HzMatch.exe` again while it's already running opens this window.
 
 ### Automatic remembering
 
