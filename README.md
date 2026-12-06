@@ -20,7 +20,14 @@
 
 ## Why HzMatch?
 
-If your monitor doesn't support **VRR** (Variable Refresh Rate, sold as G-Sync or FreeSync), it refreshes at a fixed rate. Motion only looks smooth when each frame stays on screen for the same amount of time, which happens when the game's frame rate matches the monitor's refresh rate. When they don't match (say 60 fps on a 144 Hz screen, or fps jumping between 70 and 110), frames are shown for uneven lengths of time and the game **stutters, even when the fps counter looks high**. This is called bad *frame pacing*.
+Without **VRR** (Variable Refresh Rate, sold as G-Sync or FreeSync), your monitor refreshes at a fixed rate. Motion only looks smooth when each frame stays on screen for the same amount of time, which happens when the game's frame rate matches the monitor's refresh rate. When they don't match (say 60 fps on a 144 Hz screen, or fps jumping between 70 and 110), frames are shown for uneven lengths of time and the game **stutters, even when the fps counter looks high**. This is called bad *frame pacing*.
+
+**Who is this for?** Anyone whose games can't use VRR, usually because:
+
+- the monitor doesn't support it (most office, budget and older monitors, and many TVs);
+- the laptop has no MUX switch, so the picture goes through the integrated graphics and VRR doesn't work, even on a VRR monitor;
+- the connection blocks it (HDMI instead of DisplayPort, adapters, docks or hubs);
+- the graphics card is too old, or VRR is turned off because it makes the monitor flicker.
 
 **The fix:** cap the game at a frame rate your PC can hold steadily, and set the monitor to the same refresh rate. For example, 60 fps at 60 Hz. Use whatever your PC and monitor can handle: 50, 75, 100, 120, 144 Hz and so on.
 
@@ -30,7 +37,7 @@ Switching the refresh rate by hand in Windows Settings before and after every se
 
 **HzMatch does it for you.** Tell it once which refresh rate each game should use. When the game starts, HzMatch switches that monitor to it. When you close the game, it switches back to your normal refresh rate.
 
-> **About this project.** HzMatch started as a personal need: I have a monitor without VRR and wanted smooth frame pacing in games without changing settings by hand every time. I built it with the help of [Claude](https://claude.ai) (Anthropic's AI assistant) and am sharing it in case it helps someone else with the same problem.
+> **About this project.** HzMatch started as a personal need: my monitor supports VRR, but my laptop has no MUX switch, so the picture goes through the integrated graphics and VRR doesn't work. I wanted smooth frame pacing in games without changing settings by hand every time. I built it with the help of [Claude](https://claude.ai) (Anthropic's AI assistant) and am sharing it in case it helps someone else with the same problem.
 
 ### Highlights
 
