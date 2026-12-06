@@ -1,0 +1,194 @@
+//! Persistent settings: per-app rules, preferences, and active overrides (for crash recovery).
+
+use serde::{Deserialize, Serialize};
+use std::io;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Rule {
+    /// Executable name, always lowercase (e.g. `eldenring.exe`).
+    pub exe: String,
+    /// Stable monitor device id.
+    pub monitor_id: String,
+    /// Friendly monitor name, for display only.
+    pub monitor_name: String,
+    pub hz: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub notifications: bool,
+    pub paused: bool,
+    /// Extra exe names never auto-remembered.
+    pub ignore: Vec<String>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings { notifications: true, paused: false, ignore: Vec::new() }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct SavedOverride {
+    pub monitor_id: String,
+    pub original_hz: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Config {
+    pub rules: Vec<Rule>,
+    pub settings: Settings,
+    pub overrides: Vec<SavedOverride>,
+}
+
+impl Config {
+    /// Loads config. Missing file -> defaults. Corrupt file -> defaults, and the bad file is
+    /// copied to `<name>.bak` so the user can recover it.
+    pub fn load_from(path: &Path) -> Config {
+        let text = match std::fs::read_to_string(path) {
+            Ok(t) => t,
+            Err(_) => return Config::default(),
+        };
+        match serde_json::from_str::<Config>(&text) {
+            Ok(mut c) => {
+                for r in &mut c.rules {
+                    r.exe = r.exe.to_lowercase();
+                }
+                c
+            }
+            Err(_) => {
+                let mut bak = path.as_os_str().to_owned();
+                bak.push(".bak");
+                let _ = std::fs::copy(path, PathBuf::from(bak));
+                Config::default()
+            }
+        }
+    }
+
+    /// Atomic-ish save: write a temp file then rename over the target.
+    pub fn save_to(&self, path: &Path) -> io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let json = serde_json::to_string_pretty(self).map_err(io::Error::other)?;
+        let mut tmp = path.as_os_str().to_owned();
+        tmp.push(".tmp");
+        let tmp = PathBuf::from(tmp);
+        std::fs::write(&tmp, json)?;
+        std::fs::rename(&tmp, path)
+    }
+
+    /// Inserts or replaces the rule keyed by (exe, monitor_id). Returns the replaced rule.
+    pub fn upsert_rule(&mut self, mut r: Rule) -> Option<Rule> {
+        r.exe = r.exe.to_lowercase();
+        if let Some(existing) =
+            self.rules.iter_mut().find(|x| x.exe == r.exe && x.monitor_id == r.monitor_id)
+        {
+            return Some(std::mem::replace(existing, r));
+        }
+        self.rules.push(r);
+        None
+    }
+
+    pub fn remove_rule(&mut self, exe: &str, monitor_id: &str) -> Option<Rule> {
+        let exe = exe.to_lowercase();
+        let i = self.rules.iter().position(|x| x.exe == exe && x.monitor_id == monitor_id)?;
+        Some(self.rules.remove(i))
+    }
+
+    pub fn rules_for(&self, exe: &str) -> Vec<&Rule> {
+        let exe = exe.to_lowercase();
+        self.rules.iter().filter(|r| r.exe == exe).collect()
+    }
+}
+
+/// `%APPDATA%\AutoHz`
+pub fn config_dir() -> PathBuf {
+    let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+    base.join("AutoHz")
+}
+
+pub fn config_path() -> PathBuf {
+    config_dir().join("config.json")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rule(exe: &str, mon: &str, hz: u32) -> Rule {
+        Rule { exe: exe.into(), monitor_id: mon.into(), monitor_name: "M".into(), hz }
+    }
+
+    fn tempdir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("autohz-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn upsert_replaces_same_exe_and_monitor() {
+        let mut c = Config::default();
+        assert_eq!(c.upsert_rule(rule("game.exe", "m1", 60)), None);
+        let old = c.upsert_rule(rule("game.exe", "m1", 50));
+        assert_eq!(old.unwrap().hz, 60);
+        assert_eq!(c.rules.len(), 1);
+        assert_eq!(c.rules[0].hz, 50);
+    }
+
+    #[test]
+    fn upsert_case_insensitive() {
+        let mut c = Config::default();
+        c.upsert_rule(rule("Game.EXE", "m1", 60));
+        c.upsert_rule(rule("game.exe", "m1", 75));
+        assert_eq!(c.rules.len(), 1);
+        assert_eq!(c.rules[0].exe, "game.exe");
+        assert_eq!(c.rules_for("GAME.exe").len(), 1);
+    }
+
+    #[test]
+    fn separate_monitors_separate_rules() {
+        let mut c = Config::default();
+        c.upsert_rule(rule("game.exe", "m1", 60));
+        c.upsert_rule(rule("game.exe", "m2", 75));
+        assert_eq!(c.rules_for("game.exe").len(), 2);
+        assert_eq!(c.remove_rule("GAME.EXE", "m1").unwrap().hz, 60);
+        assert_eq!(c.rules.len(), 1);
+    }
+
+    #[test]
+    fn roundtrip_save_load() {
+        let d = tempdir("roundtrip");
+        let p = d.join("config.json");
+        let mut c = Config::default();
+        c.upsert_rule(rule("a.exe", "m1", 60));
+        c.settings.paused = true;
+        c.overrides.push(SavedOverride { monitor_id: "m1".into(), original_hz: 144 });
+        c.save_to(&p).unwrap();
+        assert_eq!(Config::load_from(&p), c);
+    }
+
+    #[test]
+    fn corrupt_file_gives_default_and_bak() {
+        let d = tempdir("corrupt");
+        let p = d.join("config.json");
+        std::fs::write(&p, "{nope").unwrap();
+        assert_eq!(Config::load_from(&p), Config::default());
+        assert!(d.join("config.json.bak").exists());
+    }
+
+    #[test]
+    fn missing_file_gives_default() {
+        let d = tempdir("missing");
+        let c = Config::load_from(&d.join("config.json"));
+        assert!(c.settings.notifications);
+        assert!(!c.settings.paused);
+        assert!(c.rules.is_empty());
+    }
+}
