@@ -215,6 +215,16 @@ fn choose_rate(s: &mut State, mi: usize, ri: usize) {
     refresh_monitors(s);
 }
 
+/// A rule was just added/edited: if that game is already running, switch now.
+pub fn apply_if_running(exe: &str) {
+    with_state(|s| {
+        if procs::running_exes().contains(exe) {
+            let a = s.engine.on_started(exe, &s.cfg, &display_states(s));
+            exec(s, a);
+        }
+    });
+}
+
 pub fn set_paused(s: &mut State, paused: bool) {
     s.cfg.settings.paused = paused;
     let acts = if paused {
