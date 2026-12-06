@@ -85,6 +85,24 @@ impl Engine {
         self.ovrs.iter().any(|o| o.monitor_id == monitor_id)
     }
 
+    /// Restore every overridden monitor (used on Exit and Pause).
+    pub fn take_all(&mut self) -> Vec<Action> {
+        let mut out: Vec<Action> = self
+            .ovrs
+            .drain(..)
+            .map(|o| Action::SetRate { monitor_id: o.monitor_id, hz: o.original_hz, persist: true })
+            .collect();
+        if !out.is_empty() {
+            out.push(Action::SaveConfig);
+        }
+        out
+    }
+
+    /// The game currently controlling `monitor_id`, if any.
+    pub fn active_app(&self, monitor_id: &str) -> Option<String> {
+        self.ovrs.iter().find(|o| o.monitor_id == monitor_id)?.stack.last().map(|(e, _)| e.clone())
+    }
+
     fn ovr_mut(&mut self, monitor_id: &str) -> Option<&mut Override> {
         self.ovrs.iter_mut().find(|o| o.monitor_id == monitor_id)
     }
@@ -439,5 +457,27 @@ mod tests {
         let (a, u) = e.on_manual_change(&mon("m1", 60), 60, 60, None, &mut c);
         assert!(a.is_empty() && u.is_none());
         assert!(e.has_override("m1"));
+    }
+
+    #[test]
+    fn take_all_restores_every_monitor() {
+        let mut e = Engine::new(&[]);
+        let c = cfg_with(&[("a.exe", "m1", 60), ("a.exe", "m2", 50)]);
+        e.on_started("a.exe", &c, &[mon("m1", 144), mon("m2", 75)]);
+        let mut a = sets(&e.take_all());
+        a.sort_by_key(|x| format!("{x:?}"));
+        assert_eq!(a, vec![set("m1", 144, true), set("m2", 75, true)]);
+        assert!(e.saved().is_empty());
+        assert!(e.on_exited("a.exe", &[mon("m1", 144)]).is_empty());
+    }
+
+    #[test]
+    fn active_app_is_top_of_stack() {
+        let mut e = Engine::new(&[]);
+        let c = cfg_with(&[("a.exe", "m1", 60), ("b.exe", "m1", 50)]);
+        assert_eq!(e.active_app("m1"), None);
+        e.on_started("a.exe", &c, &[mon("m1", 144)]);
+        e.on_started("b.exe", &c, &[mon("m1", 60)]);
+        assert_eq!(e.active_app("m1").as_deref(), Some("b.exe"));
     }
 }

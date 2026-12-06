@@ -54,7 +54,8 @@ impl Config {
             Ok(t) => t,
             Err(_) => return Config::default(),
         };
-        match serde_json::from_str::<Config>(&text) {
+        // Editors like Notepad may save a UTF-8 BOM.
+        match serde_json::from_str::<Config>(text.trim_start_matches('\u{feff}')) {
             Ok(mut c) => {
                 for r in &mut c.rules {
                     r.exe = r.exe.to_lowercase();
@@ -99,6 +100,21 @@ impl Config {
         let exe = exe.to_lowercase();
         let i = self.rules.iter().position(|x| x.exe == exe && x.monitor_id == monitor_id)?;
         Some(self.rules.remove(i))
+    }
+
+    /// Undo an auto-remembered rule: restore `previous` (returns its hz) or remove the rule.
+    pub fn apply_undo(&mut self, exe: &str, monitor_id: &str, previous: Option<Rule>) -> Option<u32> {
+        match previous {
+            Some(prev) => {
+                let hz = prev.hz;
+                self.upsert_rule(prev);
+                Some(hz)
+            }
+            None => {
+                self.remove_rule(exe, monitor_id);
+                None
+            }
+        }
     }
 
     pub fn rules_for(&self, exe: &str) -> Vec<&Rule> {
@@ -163,6 +179,16 @@ mod tests {
     }
 
     #[test]
+    fn apply_undo_restores_or_removes() {
+        let mut c = Config::default();
+        c.upsert_rule(rule("game.exe", "m1", 50));
+        assert_eq!(c.apply_undo("game.exe", "m1", Some(rule("game.exe", "m1", 60))), Some(60));
+        assert_eq!(c.rules[0].hz, 60);
+        assert_eq!(c.apply_undo("GAME.exe", "m1", None), None);
+        assert!(c.rules.is_empty());
+    }
+
+    #[test]
     fn roundtrip_save_load() {
         let d = tempdir("roundtrip");
         let p = d.join("config.json");
@@ -190,5 +216,16 @@ mod tests {
         assert!(c.settings.notifications);
         assert!(!c.settings.paused);
         assert!(c.rules.is_empty());
+    }
+
+    #[test]
+    fn utf8_bom_is_tolerated() {
+        let d = tempdir("bom");
+        let p = d.join("config.json");
+        std::fs::write(&p, "\u{feff}{\"rules\":[{\"exe\":\"Game.exe\",\"monitor_id\":\"m1\",\"hz\":60}]}").unwrap();
+        let c = Config::load_from(&p);
+        assert_eq!(c.rules.len(), 1);
+        assert_eq!(c.rules[0].exe, "game.exe");
+        assert!(!d.join("config.json.bak").exists());
     }
 }
