@@ -2,6 +2,7 @@
 
 mod config;
 mod log;
+mod engine;
 mod rates;
 
 fn main() {}
