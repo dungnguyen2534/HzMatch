@@ -9,11 +9,12 @@ pub struct Mode {
 }
 
 /// Unique ascending refresh rates available at the given resolution and color depth.
-/// Rates 0 and 1 mean "hardware default" in Win32 and are excluded.
+/// Rates 0 and 1 mean "hardware default" in Win32 and are excluded. Width/height may be swapped
+/// (rotated / portrait displays).
 pub fn rates_for(modes: &[Mode], w: u32, h: u32, bpp: u32) -> Vec<u32> {
     let mut v: Vec<u32> = modes
         .iter()
-        .filter(|m| m.w == w && m.h == h && m.bpp == bpp && m.hz > 1)
+        .filter(|m| ((m.w == w && m.h == h) || (m.w == h && m.h == w)) && m.bpp == bpp && m.hz > 1)
         .map(|m| m.hz)
         .collect();
     v.sort_unstable();
@@ -53,6 +54,14 @@ mod tests {
     fn drops_0_and_1() {
         let modes = [m(1, 1, 32, 0), m(1, 1, 32, 1), m(1, 1, 32, 60)];
         assert_eq!(rates_for(&modes, 1, 1, 32), vec![60]);
+    }
+
+    #[test]
+    fn rotated_display_matches_swapped_resolution() {
+        // A portrait monitor reports its current mode as 1080x1920, while some drivers list
+        // modes in landscape (1920x1080).
+        let modes = [m(1920, 1080, 32, 60), m(1920, 1080, 32, 144)];
+        assert_eq!(rates_for(&modes, 1080, 1920, 32), vec![60, 144]);
     }
 
     #[test]

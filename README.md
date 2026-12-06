@@ -9,11 +9,9 @@
   Per-game refresh rate switching for Windows: smooth frame pacing on monitors without VRR (G-Sync / FreeSync).
 </p>
 
-<p align="center"><sub>Formerly named <i>AutoHz</i>. Settings carry over automatically.</sub></p>
-
 <p align="center">
   <a href="https://github.com/dungnguyen2534/HzMatch/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/dungnguyen2534/HzMatch?label=download&style=flat-square"></a>
-  <img alt="Size" src="https://img.shields.io/badge/size-~300%20KB-brightgreen?style=flat-square">
+  <img alt="Size" src="https://img.shields.io/badge/size-~400%20KB-brightgreen?style=flat-square">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square">
 </p>
@@ -37,20 +35,31 @@ The fix is simple: **cap the game at 60 fps and set the monitor to 60 Hz.** Ever
 - 🎯 **Works in every display mode.** Exclusive fullscreen, borderless fullscreen and windowed: the switch happens when the game *starts*, whatever mode it runs in.
 - 🧠 **Remembers automatically.** Change the refresh rate while a game fills the screen (exclusive or borderless fullscreen), and HzMatch saves it for that game.
 - ↩️ **Always restores.** Your normal refresh rate comes back when the game closes, even after a crash.
-- 🪶 **Tiny and light.** About **300 KB** on disk and **~3 MB of RAM**, with near-zero CPU use. It's built in **Rust** and talks directly to Windows with no runtime or framework, which is why it's so small.
-- 📦 **Portable.** A single `.exe`: no installer, no admin rights, no dependencies.
+- 🪶 **Tiny and light.** About **400 KB** on disk and **~3 MB of RAM**, with near-zero CPU use. It's built in **Rust** and talks directly to Windows with no runtime or framework, which is why it's so small.
+- 📦 **Portable.** A single `.exe`: no installer, no admin rights, no runtimes or redistributables to install.
 
 ---
 
 ## Quick start
 
-1. **Download** `HzMatch.exe` from the [latest release](https://github.com/dungnguyen2534/HzMatch/releases/latest) and put it somewhere permanent (for example `C:\Tools\HzMatch\`).
+1. **Download** `HzMatch.exe` from the [latest release](https://github.com/dungnguyen2534/HzMatch/releases/latest) and put it somewhere permanent (for example `C:\Tools\HzMatch\`). On a Windows-on-ARM laptop (Snapdragon), get `HzMatch-arm64.exe` instead.
 2. **Run it.** The Settings window opens and an HzMatch icon appears in the tray (the `^` area next to the clock).
 3. **Click "Add game…"**, pick your game (or type its `.exe` name), choose the monitor and refresh rate, then click **Save**. Tick **Start with Windows** so it's always ready.
 
 That's it. Launch the game and the monitor switches automatically.
 
 > **Windows SmartScreen** may warn about an unrecognized app because the exe isn't code-signed. Click *More info → Run anyway*. The full source code is in this repo, and every release is built automatically by GitHub Actions from that source.
+
+### System requirements
+
+| | |
+|---|---|
+| **Windows** | Windows 10 (version 1607 or newer) or Windows 11. Home, Pro and other editions all work. |
+| **CPU** | x64 (Intel / AMD) → `HzMatch.exe` · ARM64 (Snapdragon) → `HzMatch-arm64.exe` |
+| **Graphics** | Any GPU and driver (NVIDIA, AMD, Intel), desktop or laptop, including hybrid-graphics laptops. |
+| **Monitors** | Any number, any mix: different refresh rates, resolutions, scaling (100%–300%) and rotated/portrait screens. |
+| **Permissions** | Normal user account. No admin rights. |
+| **Other** | Nothing else: no .NET, no Visual C++ Redistributable, no installer. |
 
 ---
 
@@ -95,7 +104,7 @@ Exit
 
 ### Settings window
 
-<p align="center"><img src="docs/screenshots/settings.png" width="560" alt="HzMatch settings window"></p>
+<p align="center"><img src="docs/screenshots/hzmatch-settings.png" width="560" alt="HzMatch settings window"></p>
 
 - **Monitors:** every connected monitor, its resolution, current refresh rate, and which game (if any) controls it right now.
 - **Game rules:** the games HzMatch watches. Click **Add game…** to add one. You can pick from apps that are running or type the exe name. Double-click a rule to edit it.

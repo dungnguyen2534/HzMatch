@@ -41,7 +41,12 @@ const SEP: &str = "  —  ";
 thread_local! {
     static MAIN: Cell<HWND> = const { Cell::new(null_mut()) };
     static EDITOR: Cell<HWND> = const { Cell::new(null_mut()) };
-    static FONT: Cell<HFONT> = const { Cell::new(null_mut()) };
+    /// UI font per DPI (each monitor can have its own scaling).
+    static FONTS: RefCell<Vec<(u32, HFONT)>> = const { RefCell::new(Vec::new()) };
+    /// Every child control with its 96-DPI rect, so windows can re-layout on DPI change.
+    static LAYOUT: RefCell<Vec<(HWND, HWND, [i32; 4])>> = const { RefCell::new(Vec::new()) };
+    /// List-view column widths at 96 DPI.
+    static COLUMNS: RefCell<Vec<(HWND, Vec<i32>)>> = const { RefCell::new(Vec::new()) };
     static EDIT_CTX: RefCell<Option<EditCtx>> = const { RefCell::new(None) };
 }
 
@@ -80,25 +85,59 @@ pub fn close() {
 
 // ---------- small Win32 helpers ----------
 
-fn scale(hwnd: HWND, v: i32) -> i32 {
-    let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96) as i32;
-    v * dpi / 96
+fn dpi_of(hwnd: HWND) -> u32 {
+    unsafe { GetDpiForWindow(hwnd) }.max(96)
 }
 
-fn ui_font(hwnd: HWND) -> HFONT {
-    let f = FONT.with(|c| c.get());
-    if !f.is_null() {
+fn scale(hwnd: HWND, v: i32) -> i32 {
+    v * dpi_of(hwnd) as i32 / 96
+}
+
+fn font_for(dpi: u32) -> HFONT {
+    if let Some(f) = FONTS.with(|c| c.borrow().iter().find(|(d, _)| *d == dpi).map(|(_, f)| *f)) {
         return f;
     }
     unsafe {
         let mut ncm: NONCLIENTMETRICSW = zeroed();
         ncm.cbSize = size_of::<NONCLIENTMETRICSW>() as u32;
-        let dpi = GetDpiForWindow(hwnd).max(96);
         windows_sys::Win32::UI::HiDpi::SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, ncm.cbSize, (&mut ncm as *mut NONCLIENTMETRICSW).cast(), 0, dpi);
         let f = CreateFontIndirectW(&ncm.lfMessageFont);
-        FONT.with(|c| c.set(f));
+        FONTS.with(|c| c.borrow_mut().push((dpi, f)));
         f
     }
+}
+
+/// WM_DPICHANGED: move/resize to Windows' suggested rect, then rescale every control and font.
+fn on_dpi_changed(hwnd: HWND, wp: WPARAM, lp: LPARAM) {
+    let dpi = ((wp & 0xFFFF) as u32).max(96);
+    let s = |v: i32| v * dpi as i32 / 96;
+    unsafe {
+        let r = &*(lp as *const RECT);
+        SetWindowPos(hwnd, null_mut(), r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+        let font = font_for(dpi);
+        let items: Vec<(HWND, [i32; 4])> =
+            LAYOUT.with(|c| c.borrow().iter().filter(|(top, _, _)| *top == hwnd).map(|(_, h, r)| (*h, *r)).collect());
+        for (h, [x, y, w, ht]) in items {
+            SetWindowPos(h, null_mut(), s(x), s(y), s(w), s(ht), SWP_NOZORDER | SWP_NOACTIVATE);
+            SendMessageW(h, WM_SETFONT, font as WPARAM, 1);
+            let cols = COLUMNS.with(|c| c.borrow().iter().find(|(lv, _)| *lv == h).map(|(_, w)| w.clone()));
+            for (i, w) in cols.unwrap_or_default().iter().enumerate() {
+                SendMessageW(h, LVM_SETCOLUMNWIDTH, i, s(*w) as LPARAM);
+            }
+        }
+        InvalidateRect(hwnd, null(), 1);
+    }
+}
+
+/// Forget layout records of a window being destroyed.
+fn forget_layout(top: HWND) {
+    let children: Vec<HWND> = LAYOUT.with(|c| {
+        let mut v = c.borrow_mut();
+        let kids = v.iter().filter(|(t, _, _)| *t == top).map(|(_, h, _)| *h).collect();
+        v.retain(|(t, _, _)| *t != top);
+        kids
+    });
+    COLUMNS.with(|c| c.borrow_mut().retain(|(lv, _)| !children.contains(lv)));
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -118,7 +157,8 @@ fn ctl(parent: HWND, class: &str, text: &str, style: u32, x: i32, y: i32, w: i32
             GetModuleHandleW(null()),
             null(),
         );
-        SendMessageW(hwnd, WM_SETFONT, ui_font(parent) as WPARAM, 1);
+        SendMessageW(hwnd, WM_SETFONT, font_for(dpi_of(parent)) as WPARAM, 1);
+        LAYOUT.with(|c| c.borrow_mut().push((parent, hwnd, [x, y, w, h])));
         hwnd
     }
 }
@@ -158,6 +198,7 @@ fn lv_init(lv: HWND, parent: HWND, cols: &[(&str, i32)]) {
             SendMessageW(lv, LVM_INSERTCOLUMNW, i, &c as *const _ as LPARAM);
         }
     }
+    COLUMNS.with(|c| c.borrow_mut().push((lv, cols.iter().map(|(_, w)| *w).collect())));
 }
 
 fn lv_fill(lv: HWND, rows: &[Vec<String>]) {
@@ -426,7 +467,12 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
             }
             0
         }
+        WM_DPICHANGED => {
+            on_dpi_changed(hwnd, wp, lp);
+            0
+        }
         WM_DESTROY => {
+            forget_layout(hwnd);
             MAIN.with(|c| c.set(null_mut()));
             0
         }
@@ -596,7 +642,12 @@ unsafe extern "system" fn edit_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
             DestroyWindow(hwnd);
             0
         }
+        WM_DPICHANGED => {
+            on_dpi_changed(hwnd, wp, lp);
+            0
+        }
         WM_DESTROY => {
+            forget_layout(hwnd);
             EDITOR.with(|c| c.set(null_mut()));
             EDIT_CTX.with(|c| *c.borrow_mut() = None);
             let main = MAIN.with(|c| c.get());
