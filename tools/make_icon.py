@@ -1,4 +1,4 @@
-"""Generates assets/autohz.ico and assets/autohz.png (run: python tools/make_icon.py).
+"""Generates assets/hzmatch.ico and assets/hzmatch.png (run: python tools/make_icon.py).
 
 Design: dark squircle, white monitor outline, a cyan->violet sine wave on the screen
 (the wave = frequency / Hz). Rendered at 1024 px and downsampled for crisp edges.
@@ -51,8 +51,8 @@ def render(size, detail=True):
 
 sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 imgs = [render(z, detail=z > 32) for z in sizes]
-imgs[-1].save("assets/autohz.ico", sizes=[(z, z) for z in sizes], append_images=imgs[:-1])
-render(512).save("assets/autohz.png")
+imgs[-1].save("assets/hzmatch.ico", sizes=[(z, z) for z in sizes], append_images=imgs[:-1])
+render(512).save("assets/hzmatch.png")
 # Preview strip of small sizes for checking legibility.
 strip = Image.new("RGBA", (16 + 24 + 32 + 48 + 50, 48), (240, 240, 240, 255))
 x = 5

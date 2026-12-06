@@ -23,7 +23,7 @@ fn main() {
     }
     // One instance only: a second launch just opens the first one's settings window.
     unsafe {
-        CreateMutexW(std::ptr::null(), 0, wide(r"Local\AutoHz.SingleInstance").as_ptr());
+        CreateMutexW(std::ptr::null(), 0, wide(r"Local\HzMatch.SingleInstance").as_ptr());
         if GetLastError() == ERROR_ALREADY_EXISTS {
             let h = FindWindowW(wide(app::CLASS_NAME).as_ptr(), std::ptr::null());
             if !h.is_null() {

@@ -15,8 +15,8 @@ use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-const MAIN_CLASS: &str = "AutoHzSettings";
-const EDIT_CLASS: &str = "AutoHzEditor";
+const MAIN_CLASS: &str = "HzMatchSettings";
+const EDIT_CLASS: &str = "HzMatchEditor";
 const WM_REFRESH: u32 = WM_APP + 10;
 
 // Settings window control ids.
@@ -262,7 +262,7 @@ pub fn show() {
         return;
     }
     register(MAIN_CLASS, Some(main_proc));
-    let hwnd = create_top(MAIN_CLASS, "AutoHz Settings", 640, 520, null_mut());
+    let hwnd = create_top(MAIN_CLASS, "HzMatch Settings", 640, 520, null_mut());
     MAIN.with(|c| c.set(hwnd));
     let label = |text: &str, y: i32, h: i32| ctl(hwnd, "STATIC", text, 0, 16, y, 608, h, 0);
     label("Monitors", 12, 18);
@@ -350,7 +350,7 @@ fn update_hint(hwnd: HWND) {
     let text = match &sel {
         Some(r) => format!("Tip: turn on V-Sync in game and cap fps to {} for the smoothest frame pacing.", r.hz),
         None if with_state(|s| s.cfg.rules.is_empty()).unwrap_or(true) => {
-            "No games yet. Click “Add game…”, or just change the refresh rate from the tray icon while your game is running in fullscreen: AutoHz remembers it.".into()
+            "No games yet. Click “Add game…”, or just change the refresh rate from the tray icon while your game is running in fullscreen: HzMatch remembers it.".into()
         }
         None => "Select a game to edit or remove it. Double-click to edit.".into(),
     };

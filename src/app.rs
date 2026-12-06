@@ -17,7 +17,7 @@ use windows_sys::Win32::UI::Shell::{NIN_BALLOONUSERCLICK, NIN_SELECT};
 const NIN_KEYSELECT: u32 = NIN_SELECT + 1;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-pub const CLASS_NAME: &str = "AutoHzHidden";
+pub const CLASS_NAME: &str = "HzMatchHidden";
 /// Posted by a second instance: "open the settings window".
 pub const WM_SHOW_SETTINGS: u32 = WM_APP + 2;
 const TIMER_ID: usize = 1;
@@ -43,7 +43,7 @@ pub struct State {
     pub engine: Engine,
     pub mons: Vec<Monitor>,
     running: HashSet<String>,
-    /// Rate changes AutoHz made itself: (monitor_id, hz), so WM_DISPLAYCHANGE ignores them.
+    /// Rate changes HzMatch made itself: (monitor_id, hz), so WM_DISPLAYCHANGE ignores them.
     expected: Vec<(String, u32)>,
     undo: Option<(UndoToken, Instant)>,
 }
@@ -76,7 +76,7 @@ fn balloon(s: &mut State, text: &str) {
     if !text.ends_with(UNDO_SUFFIX) {
         s.undo = None;
     }
-    tray::balloon(s.hwnd, "AutoHz", text);
+    tray::balloon(s.hwnd, "HzMatch", text);
 }
 
 fn notify(s: &mut State, text: &str) {
@@ -121,7 +121,7 @@ fn refresh_monitors(s: &mut State) {
 
 fn update_tip(s: &State) {
     let parts: Vec<String> = s.mons.iter().map(|m| format!("{} {} Hz", m.name, m.hz)).collect();
-    let mut tip = format!("AutoHz — {}", parts.join(", "));
+    let mut tip = format!("HzMatch — {}", parts.join(", "));
     if s.cfg.settings.paused {
         tip.push_str(" (paused)");
     }
@@ -369,7 +369,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         }
         m if m != 0 && m == TASKBAR_CREATED.with(|c| c.get()) => {
             with_state(|s| {
-                tray::add(hwnd, "AutoHz");
+                tray::add(hwnd, "HzMatch");
                 update_tip(s);
             });
             0
@@ -394,9 +394,11 @@ pub fn run(open_settings: bool) {
         RegisterClassW(&wc);
         // A real (never shown) top-level window: message-only windows miss broadcasts such as
         // WM_DISPLAYCHANGE and TaskbarCreated.
-        let hwnd = CreateWindowExW(0, class.as_ptr(), wide("AutoHz").as_ptr(), WS_OVERLAPPED, 0, 0, 0, 0, null_mut(), null_mut(), hinst, null());
+        let hwnd = CreateWindowExW(0, class.as_ptr(), wide("HzMatch").as_ptr(), WS_OVERLAPPED, 0, 0, 0, 0, null_mut(), null_mut(), hinst, null());
         TASKBAR_CREATED.with(|c| c.set(RegisterWindowMessageW(wide("TaskbarCreated").as_ptr())));
 
+        crate::config::migrate_from(&crate::config::old_config_dir(), &crate::config::config_dir());
+        autostart::migrate_old_name();
         let path = config_path();
         let first_run = !path.exists();
         let cfg = Config::load_from(&path);
@@ -413,7 +415,7 @@ pub fn run(open_settings: bool) {
                 undo: None,
             })
         });
-        tray::add(hwnd, "AutoHz");
+        tray::add(hwnd, "HzMatch");
         with_state(|s| {
             let running: Vec<String> = s.running.iter().cloned().collect();
             let a = s.engine.reconcile_startup(&running, &s.cfg, &display_states(s));
@@ -432,7 +434,7 @@ pub fn run(open_settings: bool) {
             settings_ui::show();
         }
         if first_run {
-            tray::balloon(hwnd, "AutoHz is running", "It lives in the tray (^ by the clock). Click the icon to switch refresh rates.");
+            tray::balloon(hwnd, "HzMatch is running", "It lives in the tray (^ by the clock). Click the icon to switch refresh rates.");
         }
 
         let mut msg: MSG = zeroed();

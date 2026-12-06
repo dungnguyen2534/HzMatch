@@ -1,10 +1,10 @@
 [package]
-name = "autohz"
+name = "hzmatch"
 version = "0.1.0"
 edition = "2021"
 description = "Automatic per-game monitor refresh rate switcher for Windows"
 license = "MIT"
-repository = "https://github.com/dungnguyen2534/AutoHz"
+repository = "https://github.com/dungnguyen2534/HzMatch"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

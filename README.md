@@ -1,16 +1,18 @@
 <p align="center">
-  <img src="assets/autohz.png" width="112" alt="AutoHz icon">
+  <img src="assets/hzmatch.png" width="112" alt="HzMatch icon">
 </p>
 
-<h1 align="center">AutoHz</h1>
+<h1 align="center">HzMatch</h1>
 
 <p align="center">
-  <b>Automatic per-game refresh rate switching for Windows.</b><br>
-  Smooth frame pacing on monitors without VRR (G-Sync / FreeSync).
+  <b>Match your monitor's refresh rate to each game, automatically.</b><br>
+  Per-game refresh rate switching for Windows: smooth frame pacing on monitors without VRR (G-Sync / FreeSync).
 </p>
 
+<p align="center"><sub>Formerly named <i>AutoHz</i>. Settings carry over automatically.</sub></p>
+
 <p align="center">
-  <a href="https://github.com/dungnguyen2534/AutoHz/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/dungnguyen2534/AutoHz?label=download&style=flat-square"></a>
+  <a href="https://github.com/dungnguyen2534/HzMatch/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/dungnguyen2534/HzMatch?label=download&style=flat-square"></a>
   <img alt="Size" src="https://img.shields.io/badge/size-~300%20KB-brightgreen?style=flat-square">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square">
@@ -18,21 +20,22 @@
 
 ---
 
-## Why AutoHz?
+## Why HzMatch?
 
 If your monitor doesn't support **VRR** (Variable Refresh Rate, sold as G-Sync or FreeSync), games only look smooth when the frame rate matches the monitor's refresh rate. A game running at 60 fps on a 100 Hz or 144 Hz screen shows frames for uneven lengths of time, so motion **stutters even when the fps counter says 60**. This problem is called bad *frame pacing*.
 
 The fix is simple: **cap the game at 60 fps and set the monitor to 60 Hz.** Every frame then stays on screen for exactly one refresh, and motion is smooth. Doing this by hand in Windows Settings before and after every gaming session is tedious and easy to forget.
 
-**AutoHz does it for you.** Tell it once that *"this game runs at 60 Hz"*. When the game starts, AutoHz switches that monitor to 60 Hz. When you close the game, it switches back to your normal refresh rate.
+**HzMatch does it for you.** Tell it once that *"this game runs at 60 Hz"*. When the game starts, HzMatch switches that monitor to 60 Hz. When you close the game, it switches back to your normal refresh rate.
 
-> **About this project.** AutoHz started as a personal need: I have a monitor without VRR and wanted smooth frame pacing in games without changing settings by hand every time. I built it with the help of [Claude](https://claude.ai) (Anthropic's AI assistant) and am sharing it in case it helps someone else with the same problem.
+> **About this project.** HzMatch started as a personal need: I have a monitor without VRR and wanted smooth frame pacing in games without changing settings by hand every time. I built it with the help of [Claude](https://claude.ai) (Anthropic's AI assistant) and am sharing it in case it helps someone else with the same problem.
 
 ### Highlights
 
 - 🎮 **Per-game refresh rates.** Each game gets its own rate on its own monitor.
 - 🖥️ **Multi-monitor aware.** Detects every monitor and offers only the refresh rates that monitor actually supports.
-- 🧠 **Remembers automatically.** Change the refresh rate while a fullscreen game is running, and AutoHz saves it for that game.
+- 🎯 **Works in every display mode.** Exclusive fullscreen, borderless fullscreen and windowed: the switch happens when the game *starts*, whatever mode it runs in.
+- 🧠 **Remembers automatically.** Change the refresh rate while a game fills the screen (exclusive or borderless fullscreen), and HzMatch saves it for that game.
 - ↩️ **Always restores.** Your normal refresh rate comes back when the game closes, even after a crash.
 - 🪶 **Tiny and light.** About **300 KB** on disk and **~3 MB of RAM**, with near-zero CPU use. It's built in **Rust** and talks directly to Windows with no runtime or framework, which is why it's so small.
 - 📦 **Portable.** A single `.exe`: no installer, no admin rights, no dependencies.
@@ -41,8 +44,8 @@ The fix is simple: **cap the game at 60 fps and set the monitor to 60 Hz.** Ever
 
 ## Quick start
 
-1. **Download** `AutoHz.exe` from the [latest release](https://github.com/dungnguyen2534/AutoHz/releases/latest) and put it somewhere permanent (for example `C:\Tools\AutoHz\`).
-2. **Run it.** The Settings window opens and an AutoHz icon appears in the tray (the `^` area next to the clock).
+1. **Download** `HzMatch.exe` from the [latest release](https://github.com/dungnguyen2534/HzMatch/releases/latest) and put it somewhere permanent (for example `C:\Tools\HzMatch\`).
+2. **Run it.** The Settings window opens and an HzMatch icon appears in the tray (the `^` area next to the clock).
 3. **Click "Add game…"**, pick your game (or type its `.exe` name), choose the monitor and refresh rate, then click **Save**. Tick **Start with Windows** so it's always ready.
 
 That's it. Launch the game and the monitor switches automatically.
@@ -53,7 +56,7 @@ That's it. Launch the game and the monitor switches automatically.
 
 ## Best setup for smooth frame pacing
 
-AutoHz handles the refresh rate. For the smoothest result, pair it with these settings:
+HzMatch handles the refresh rate. For the smoothest result, pair it with these settings:
 
 | Step | What to do | Why |
 |---|---|---|
@@ -61,19 +64,19 @@ AutoHz handles the refresh rate. For the smoothest result, pair it with these se
 | 2 | **Turn V-Sync ON in the game.** | Prevents tearing and locks each frame to one refresh. With a matching refresh rate, this gives perfect pacing. |
 | 3 | *(Optional)* **Cap fps to the same number** with the game's own limiter, **NVIDIA Control Panel → Max Frame Rate**, **AMD Radeon Chill / FRTC**, or **RTSS** (Scanline Sync gives the best results). | Reduces input lag from V-Sync and keeps frame times steady. |
 
-**Tip:** a 60 fps cap also paces evenly at **120 Hz** (each frame shows for exactly 2 refreshes), with slightly lower input lag than 60 Hz. AutoHz points these out in the refresh rate list ("also smooth at 60 fps"). At 144 Hz, 60 fps does *not* pace evenly, because 144 isn't a multiple of 60.
+**Tip:** a 60 fps cap also paces evenly at **120 Hz** (each frame shows for exactly 2 refreshes), with slightly lower input lag than 60 Hz. HzMatch points these out in the refresh rate list ("also smooth at 60 fps"). At 144 Hz, 60 fps does *not* pace evenly, because 144 isn't a multiple of 60.
 
-**Fullscreen mode:** *Borderless / windowed fullscreen* always uses the rate AutoHz sets. In *exclusive fullscreen*, some games pick their own refresh rate. If that happens, set the game's in-game refresh rate to match, or switch it to borderless.
+**Display mode:** *Borderless fullscreen* and *windowed* games always use the rate HzMatch sets. In *exclusive fullscreen*, some games pick their own refresh rate. If that happens, set the game's in-game refresh rate to match, or switch it to borderless.
 
-**Why doesn't AutoHz cap fps itself?** Capping fps from outside a game means injecting code into it (as RTSS does). That's complex, and anti-cheat systems can flag it and ban your account. AutoHz never injects into or modifies a game; it only changes a Windows display setting, so it's safe to use with any game.
+**Why doesn't HzMatch cap fps itself?** Capping fps from outside a game means injecting code into it (as RTSS does). That's complex, and anti-cheat systems can flag it and ban your account. HzMatch never injects into or modifies a game; it only changes a Windows display setting, so it's safe to use with any game.
 
 ---
 
-## Using AutoHz
+## Using HzMatch
 
 ### Tray icon
 
-Click the AutoHz tray icon to open its menu:
+Click the HzMatch tray icon to open its menu:
 
 ```
 VA24EHF — 1920×1080 @ 100 Hz          ▸   ○ 50 Hz
@@ -87,29 +90,29 @@ Exit
 ```
 
 - **Monitor submenus:** switch any monitor's refresh rate instantly. While a game controls a monitor, its name appears next to it (e.g. `· re9.exe`).
-- **Pause auto-switching:** AutoHz stops switching and restores your normal rates until you un-pause.
+- **Pause auto-switching:** HzMatch stops switching and restores your normal rates until you un-pause.
 - Hover over the icon to see every monitor's current refresh rate.
 
 ### Settings window
 
-<p align="center"><img src="docs/screenshots/settings.png" width="560" alt="AutoHz settings window"></p>
+<p align="center"><img src="docs/screenshots/settings.png" width="560" alt="HzMatch settings window"></p>
 
 - **Monitors:** every connected monitor, its resolution, current refresh rate, and which game (if any) controls it right now.
-- **Game rules:** the games AutoHz watches. Click **Add game…** to add one. You can pick from apps that are running or type the exe name. Double-click a rule to edit it.
-- **Show notifications:** a small, silent Windows notification when AutoHz switches or saves something.
-- **Start with Windows:** AutoHz starts quietly in the tray when you log in.
+- **Game rules:** the games HzMatch watches. Click **Add game…** to add one. You can pick from apps that are running or type the exe name. Double-click a rule to edit it.
+- **Show notifications:** a small, silent Windows notification when HzMatch switches or saves something.
+- **Start with Windows:** HzMatch starts quietly in the tray when you log in.
 
-Running `AutoHz.exe` again while it's already running opens this window.
+Running `HzMatch.exe` again while it's already running opens this window.
 
 ### Automatic remembering
 
-You don't have to use the Settings window at all. Start your game in fullscreen, then change the refresh rate from the AutoHz tray menu (or Windows Settings). AutoHz saves it as that game's rule and shows a notification: *"Saved 60 Hz for re9.exe. Click to undo."* Next time you launch the game, the monitor switches automatically.
+You don't have to use the Settings window at all. Start your game so it fills the screen (exclusive **or** borderless fullscreen), then change the refresh rate from the HzMatch tray menu (or Windows Settings). HzMatch saves it as that game's rule and shows a notification: *"Saved 60 Hz for re9.exe. Click to undo."* Next time you launch the game, the monitor switches automatically.
 
-To avoid creating rules for the wrong programs, AutoHz only remembers for apps that are **fullscreen** (or already have a rule). Changing the rate while you're in a browser, Discord or File Explorer never creates a rule.
+To avoid creating rules for the wrong programs, HzMatch only remembers for apps whose window **covers the whole monitor**, which includes both exclusive and borderless fullscreen (or apps that already have a rule). Playing in a window? Add the game once with **Add game…** instead; the rule then works in windowed mode too. Changing the rate while you're in a browser, Discord or File Explorer never creates a rule.
 
 ### Finding a game's exe name
 
-AutoHz matches games by their **executable name**, the same name Task Manager shows on its **Details** tab (e.g. `re9.exe`, `eldenring.exe`). While the game is running, the **Add game…** list shows it automatically.
+HzMatch matches games by their **executable name**, the same name Task Manager shows on its **Details** tab (e.g. `re9.exe`, `eldenring.exe`). While the game is running, the **Add game…** list shows it automatically.
 
 ---
 
@@ -120,7 +123,7 @@ This section is for the curious and for contributors.
 ### Architecture
 
 ```
-            ┌───────────────────────────── AutoHz.exe (one thread, one hidden window) ─────────────────────────────┐
+            ┌───────────────────────────── HzMatch.exe (one thread, one hidden window) ─────────────────────────────┐
  Windows    │                                                                                                         │
  ─────────► │  Process watcher (every 2 s)  ──► started / exited ──┐                                                  │
  processes  │                                                     ▼                                                  │
@@ -128,33 +131,33 @@ This section is for the curious and for contributors.
  display    │                                                     ▲            per monitor:                          │    (switch Hz)
  changes ─► │  WM_DISPLAYCHANGE  ──► manual change? ──────────────┘            original Hz + stack of running games  │
             │                                                                                                         │
-            │  Tray menu · Settings window · config.json (%APPDATA%\AutoHz)                                           │
+            │  Tray menu · Settings window · config.json (%APPDATA%\HzMatch)                                           │
             └─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-1. **Detecting monitors and rates.** AutoHz lists display devices (`EnumDisplayDevices`), reads each monitor's EDID name and stable device path (`QueryDisplayConfig` / `DisplayConfigGetDeviceInfo`), and collects every mode the driver reports (`EnumDisplaySettingsEx`). Only refresh rates at the monitor's **current resolution and color depth** are offered, so you can only pick rates the monitor really supports. Monitors are identified by their device path, so rules survive reboots and reordered displays.
+1. **Detecting monitors and rates.** HzMatch lists display devices (`EnumDisplayDevices`), reads each monitor's EDID name and stable device path (`QueryDisplayConfig` / `DisplayConfigGetDeviceInfo`), and collects every mode the driver reports (`EnumDisplaySettingsEx`). Only refresh rates at the monitor's **current resolution and color depth** are offered, so you can only pick rates the monitor really supports. Monitors are identified by their device path, so rules survive reboots and reordered displays.
 
-2. **Detecting games.** Every 2 seconds AutoHz takes a snapshot of running process names (`CreateToolhelp32Snapshot`). This is one cheap system call that doesn't touch or inject into any process. It compares the snapshot with the previous one to see which programs started or exited.
+2. **Detecting games.** Every 2 seconds HzMatch takes a snapshot of running process names (`CreateToolhelp32Snapshot`). This is one cheap system call that doesn't touch or inject into any process. It compares the snapshot with the previous one to see which programs started or exited.
 
-3. **Switching.** When a game with a rule starts, AutoHz remembers your saved Windows refresh rate as the **original**, tests the new mode with `CDS_TEST`, then applies it with `ChangeDisplaySettingsEx`. The switch is *dynamic* (not saved to the registry), so even a power cut can't leave you stuck at 60 Hz.
+3. **Switching.** When a game with a rule starts, HzMatch remembers your saved Windows refresh rate as the **original**, tests the new mode with `CDS_TEST`, then applies it with `ChangeDisplaySettingsEx`. The switch is *dynamic* (not saved to the registry), so even a power cut can't leave you stuck at 60 Hz.
 
 4. **Alt-Tab.** Switching away from the game doesn't change anything. The monitor stays at the game's rate until the game **exits**, which avoids repeated black screen flashes.
 
-5. **Restoring.** When the game exits, AutoHz restores the original rate and writes it back as your Windows default. If two games with rules on the same monitor run at once, the most recently started one wins, and the original comes back only when both have closed.
+5. **Restoring.** When the game exits, HzMatch restores the original rate and writes it back as your Windows default. If two games with rules on the same monitor run at once, the most recently started one wins, and the original comes back only when both have closed.
 
-6. **Crash safety.** The original rate is saved to `config.json` as soon as a monitor is overridden. If AutoHz is killed while a game runs, the next launch notices that the game is gone and restores the original.
+6. **Crash safety.** The original rate is saved to `config.json` as soon as a monitor is overridden. If HzMatch is killed while a game runs, the next launch notices that the game is gone and restores the original.
 
-7. **Automatic remembering.** A Windows event hook (`SetWinEventHook`, event-driven, no polling) tracks the last app you were in and whether its window covers the whole monitor. When a monitor's refresh rate changes **and** Windows saves it as the new default, the change came from you (Windows Settings and GPU control panels save it; AutoHz's own switches and a game switching modes in exclusive fullscreen don't). AutoHz then saves it for that app, but only if the app was fullscreen on that same monitor or already has a rule there.
+7. **Automatic remembering.** A Windows event hook (`SetWinEventHook`, event-driven, no polling) tracks the last app you were in and whether its window covers the whole monitor. When a monitor's refresh rate changes **and** Windows saves it as the new default, the change came from you (Windows Settings and GPU control panels save it; HzMatch's own switches and a game switching modes in exclusive fullscreen don't). HzMatch then saves it for that app, but only if the app was fullscreen on that same monitor or already has a rule there.
 
 ### Files
 
 | Path | Contents |
 |---|---|
-| `%APPDATA%\AutoHz\config.json` | Your game rules and settings (plain JSON, safe to back up or edit). |
-| `%APPDATA%\AutoHz\autohz.log` | A small log of switches and errors (rotated at 256 KB). |
-| `HKCU\...\CurrentVersion\Run\AutoHz` | Only present when **Start with Windows** is on. |
+| `%APPDATA%\HzMatch\config.json` | Your game rules and settings (plain JSON, safe to back up or edit). |
+| `%APPDATA%\HzMatch\hzmatch.log` | A small log of switches and errors (rotated at 256 KB). |
+| `HKCU\...\CurrentVersion\Run\HzMatch` | Only present when **Start with Windows** is on. |
 
-To uninstall: untick *Start with Windows*, exit AutoHz, then delete the exe and `%APPDATA%\AutoHz`.
+To uninstall: untick *Start with Windows*, exit HzMatch, then delete the exe and `%APPDATA%\HzMatch`.
 
 ### Source layout
 
@@ -182,20 +185,20 @@ Check that the exe name in the rule matches the name on Task Manager's **Details
 **A rate shows "⚠ not available".**
 The monitor doesn't offer that rate at its current resolution (for example after a resolution change). Edit the rule and pick another rate.
 
-**Does it work with exclusive fullscreen?**
-Usually, yes: AutoHz switches as soon as the game process starts, before the game goes fullscreen. A few games force their own refresh rate in exclusive fullscreen. Set the in-game refresh rate to match, or use borderless mode.
+**Does it work with borderless fullscreen? Windowed? Exclusive fullscreen?**
+Borderless fullscreen and windowed: yes, always. Exclusive fullscreen: usually, yes: HzMatch switches as soon as the game process starts, before the game goes fullscreen. A few games force their own refresh rate in exclusive fullscreen. Set the in-game refresh rate to match, or use borderless mode.
 
 **Is it safe with anti-cheat?**
-Yes. AutoHz never injects code into, reads the memory of, or modifies a game. It only reads the list of running process names, asks Windows for the exe name of the window in front (using the most limited query permission), and changes a Windows display setting.
+Yes. HzMatch never injects code into, reads the memory of, or modifies a game. It only reads the list of running process names, asks Windows for the exe name of the window in front (using the most limited query permission), and changes a Windows display setting.
 
 **Can I use it for non-games?**
 Sure. Any exe works, for example a video player at 48 Hz for 24 fps movies or 50 Hz for 25 fps content.
 
 **Troubleshooting from a terminal:**
 ```
-AutoHz.exe --list                 # monitors, ids and supported refresh rates
-AutoHz.exe --procs                # apps with windows (what "Add game…" lists)
-AutoHz.exe --set \\.\DISPLAY1 60  # switch a display temporarily
+HzMatch.exe --list                 # monitors, ids and supported refresh rates
+HzMatch.exe --procs                # apps with windows (what "Add game…" lists)
+HzMatch.exe --set \\.\DISPLAY1 60  # switch a display temporarily
 ```
 
 ---
@@ -205,15 +208,15 @@ AutoHz.exe --set \\.\DISPLAY1 60  # switch a display temporarily
 Requirements: Windows 10/11, the [Rust toolchain](https://rustup.rs) (MSVC), and Visual Studio Build Tools with the Windows SDK.
 
 ```powershell
-git clone https://github.com/dungnguyen2534/AutoHz
-cd AutoHz
+git clone https://github.com/dungnguyen2534/HzMatch
+cd HzMatch
 cargo test             # run the unit tests
-cargo build --release  # -> target\release\autohz.exe
+cargo build --release  # -> target\release\hzmatch.exe
 ```
 
 The release profile is tuned for size (`opt-level = "z"`, LTO, `panic = "abort"`, stripped symbols). The icon is generated by `tools/make_icon.py` (Python + Pillow).
 
-Releases are built by GitHub Actions: pushing a tag like `v1.0.0` builds `AutoHz.exe` and attaches it to a GitHub Release.
+Releases are built by GitHub Actions: pushing a tag like `v1.0.0` builds `HzMatch.exe` and attaches it to a GitHub Release.
 
 ---
 

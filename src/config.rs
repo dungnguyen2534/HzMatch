@@ -131,10 +131,25 @@ impl Config {
     }
 }
 
-/// `%APPDATA%\AutoHz`
+/// `%APPDATA%\HzMatch`
 pub fn config_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
-    base.join("AutoHz")
+    base.join("HzMatch")
+}
+
+/// One-time move from the app's old name (AutoHz): copies `config.json` from `old_dir` to
+/// `new_dir` if the new one doesn't exist yet. Returns true if it copied.
+pub fn migrate_from(old_dir: &Path, new_dir: &Path) -> bool {
+    let (old, new) = (old_dir.join("config.json"), new_dir.join("config.json"));
+    if new.exists() || !old.exists() {
+        return false;
+    }
+    std::fs::create_dir_all(new_dir).is_ok() && std::fs::copy(&old, &new).is_ok()
+}
+
+/// `%APPDATA%\AutoHz` (the app's previous name).
+pub fn old_config_dir() -> PathBuf {
+    config_dir().with_file_name("AutoHz")
 }
 
 pub fn config_path() -> PathBuf {
@@ -150,7 +165,7 @@ mod tests {
     }
 
     fn tempdir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("autohz-test-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("hzmatch-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -243,6 +258,20 @@ mod tests {
         let c = Config::load_from(&p);
         assert!(c.read_only);
         assert!(c.save_to(&p).is_err());
+    }
+
+    #[test]
+    fn migrate_copies_old_config_once() {
+        let d = tempdir("migrate");
+        let (old, new) = (d.join("AutoHz"), d.join("HzMatch"));
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("config.json"), "{\"rules\":[]}").unwrap();
+        assert!(migrate_from(&old, &new));
+        assert!(new.join("config.json").exists());
+        std::fs::write(new.join("config.json"), "new").unwrap();
+        assert!(!migrate_from(&old, &new), "never overwrites an existing new config");
+        assert_eq!(std::fs::read_to_string(new.join("config.json")).unwrap(), "new");
+        assert!(!migrate_from(&d.join("missing"), &d.join("x")));
     }
 
     #[test]

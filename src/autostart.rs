@@ -1,11 +1,11 @@
-//! "Start with Windows": HKCU\Software\Microsoft\Windows\CurrentVersion\Run\AutoHz
+//! "Start with Windows": HKCU\Software\Microsoft\Windows\CurrentVersion\Run\HzMatch
 
 use crate::display::{from_wide, wide};
 use std::ptr::null_mut;
 use windows_sys::Win32::System::Registry::*;
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const VALUE: &str = "AutoHz";
+const VALUE: &str = "HzMatch";
 
 fn get_value(name: &str) -> Option<String> {
     let (key, name) = (wide(RUN_KEY), wide(name));
@@ -51,6 +51,14 @@ pub fn set(enabled: bool) -> Result<(), String> {
     set_value(VALUE, enabled.then(command).as_deref())
 }
 
+/// Carry "Start with Windows" over from the app's old name (AutoHz).
+pub fn migrate_old_name() {
+    if get_value("AutoHz").is_some() {
+        let _ = set_value("AutoHz", None);
+        let _ = set(true);
+    }
+}
+
 /// If enabled but pointing at an old location (exe was moved), point it at this exe.
 pub fn refresh() {
     if let Some(v) = get_value(VALUE) {
@@ -66,7 +74,7 @@ mod tests {
 
     #[test]
     fn registry_roundtrip() {
-        let n = "AutoHzTest";
+        let n = "HzMatchTest";
         set_value(n, None).unwrap();
         assert_eq!(get_value(n), None);
         set_value(n, Some("\"C:\\x y\\a.exe\" --tray")).unwrap();

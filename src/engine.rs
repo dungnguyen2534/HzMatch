@@ -52,7 +52,7 @@ pub const SHELL_EXES: &[&str] = &[
     "systemsettings.exe",
     "applicationframehost.exe",
     "taskmgr.exe",
-    "autohz.exe",
+    "hzmatch.exe",
 ];
 
 #[derive(Debug, Clone)]
