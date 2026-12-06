@@ -1,9 +1,11 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
+mod autostart;
 mod config;
 mod display;
 mod engine;
 mod log;
+mod procs;
 mod rates;
 
 fn main() {
@@ -12,6 +14,13 @@ fn main() {
         debug_console();
         for m in display::list_monitors() {
             println!("{} | {} | primary={} | id={}\n  rates: {:?}", m.label(), m.device, m.primary, m.id, m.rates);
+        }
+    }
+    if args.iter().any(|a| a == "--procs") {
+        debug_console();
+        println!("running: {}", procs::running_exes().len());
+        for a in procs::windowed_apps() {
+            println!("{} | {}", a.exe, a.title);
         }
     }
     if let Some(i) = args.iter().position(|a| a == "--set") {
