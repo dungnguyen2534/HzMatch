@@ -55,6 +55,17 @@ pub const SHELL_EXES: &[&str] = &[
     "hzmatch.exe",
 ];
 
+/// Can this foreground app be "the current game" that a manual refresh change is remembered for?
+/// Only fullscreen apps, or apps that already have a rule. An ordinary window the user Alt-Tabs
+/// to (terminal, browser, Steam) must not replace the game.
+pub fn is_game_candidate(exe: &str, covers_monitor: bool, cfg: &Config) -> bool {
+    let exe = exe.to_lowercase();
+    if SHELL_EXES.contains(&exe.as_str()) || cfg.settings.ignore.iter().any(|x| x.eq_ignore_ascii_case(&exe)) {
+        return false;
+    }
+    covers_monitor || !cfg.rules_for(&exe).is_empty()
+}
+
 #[derive(Debug, Clone)]
 struct Override {
     monitor_id: String,
@@ -519,5 +530,17 @@ mod tests {
         let (a, u) = e.on_manual_change(&mon("m1", 60), 144, 60, Some(&fg("game.exe", true)), &mut c);
         assert!(a.is_empty() && u.is_none());
         assert!(c.rules.is_empty());
+    }
+
+    #[test]
+    fn game_candidate_rules() {
+        let mut c = cfg_with(&[("windowedgame.exe", "m1", 60)]);
+        assert!(is_game_candidate("re9.exe", true, &c), "fullscreen game");
+        assert!(!is_game_candidate("windowsterminal.exe", false, &c), "alt-tab target window");
+        assert!(!is_game_candidate("steamwebhelper.exe", false, &c));
+        assert!(is_game_candidate("WindowedGame.exe", false, &c), "has a rule");
+        assert!(!is_game_candidate("explorer.exe", true, &c), "shell, even fullscreen");
+        c.settings.ignore.push("Chrome.exe".into());
+        assert!(!is_game_candidate("chrome.exe", true, &c), "user ignore list");
     }
 }

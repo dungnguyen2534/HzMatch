@@ -145,7 +145,7 @@ Closing this window does **not** quit HzMatch: it keeps running in the backgroun
 
 ### Automatic remembering
 
-You don't have to use the Settings window at all. Start your game so it fills the screen (exclusive **or** borderless fullscreen), then change the refresh rate from the HzMatch tray menu (or Windows Settings). HzMatch saves it as that game's rule and shows a notification: *"Saved 60 Hz for re9.exe. Click to undo."* Next time you launch the game, the monitor switches automatically.
+You don't have to use the Settings window at all. Start your game so it fills the screen (exclusive **or** borderless fullscreen), then change the refresh rate from the HzMatch tray menu (or Windows Settings). It's fine to Alt-Tab to another window first (Discord, a browser, this guide): HzMatch remembers which game was fullscreen on that monitor. HzMatch saves it as that game's rule and shows a notification: *"Saved 60 Hz for re9.exe. Click to undo."* Next time you launch the game, the monitor switches automatically.
 
 To avoid creating rules for the wrong programs, HzMatch only remembers for apps whose window **covers the whole monitor**, which includes both exclusive and borderless fullscreen (or apps that already have a rule). Playing in a window? Add the game once with **Add game…** instead; the rule then works in windowed mode too. Changing the rate while you're in a browser, Discord or File Explorer never creates a rule.
 

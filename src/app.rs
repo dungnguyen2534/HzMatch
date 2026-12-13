@@ -35,6 +35,8 @@ pub struct LastFg {
     pub exe: String,
     pub hwnd: HWND,
     pub covers: bool,
+    /// GDI device (\\.\DISPLAYn) of the monitor the window was on.
+    pub device: String,
 }
 
 pub struct State {
@@ -52,7 +54,8 @@ thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
     static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
     /// Kept outside `STATE` so the foreground hook still records it while STATE is busy.
-    static LAST_FG: RefCell<Option<LastFg>> = const { RefCell::new(None) };
+    /// The current game on each monitor (one entry per monitor device).
+    static LAST_FG: RefCell<Vec<LastFg>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Runs `f` with the app state. Returns None if the state is busy (re-entrant message during a
@@ -145,15 +148,18 @@ fn tick(s: &mut State) {
             exec(s, a);
         }
     }
-    // A game often goes fullscreen a moment after it gets focus: re-check.
+}
+
+/// A game often goes fullscreen a moment after it gets focus: re-check the window in front.
+/// (Called from the timer, outside the STATE borrow.)
+fn recheck_foreground() {
     let fg = unsafe { GetForegroundWindow() };
-    LAST_FG.with(|c| {
-        if let Some(l) = c.borrow_mut().as_mut() {
-            if l.hwnd == fg && !l.covers {
-                l.covers = procs::covers_monitor(fg);
-            }
+    if !fg.is_null() && procs::covers_monitor(fg) {
+        let known = LAST_FG.with(|c| c.borrow().iter().any(|l| l.hwnd == fg && l.covers));
+        if !known {
+            track_if_game(fg);
         }
-    });
+    }
 }
 
 fn display_states(s: &State) -> Vec<crate::engine::MonitorState> {
@@ -161,17 +167,35 @@ fn display_states(s: &State) -> Vec<crate::engine::MonitorState> {
 }
 
 fn on_foreground(hwnd: HWND) {
+    track_if_game(hwnd);
+}
+
+/// Remember `hwnd` as the current game if it is one (fullscreen, or has a rule). Ordinary
+/// windows the user Alt-Tabs to don't replace it.
+fn track_if_game(hwnd: HWND) {
     let Some(exe) = procs::exe_of_window(hwnd) else { return };
-    // (The user ignore list is applied later by the engine.)
-    if !crate::engine::SHELL_EXES.contains(&exe.as_str()) {
-        let covers = procs::covers_monitor(hwnd);
-        LAST_FG.with(|c| *c.borrow_mut() = Some(LastFg { exe, hwnd, covers }));
+    let covers = procs::covers_monitor(hwnd);
+    let candidate = with_state(|s| crate::engine::is_game_candidate(&exe, covers, &s.cfg))
+        // State busy (mid display change): decide without the rule list.
+        .unwrap_or_else(|| crate::engine::is_game_candidate(&exe, covers, &Config::default()));
+    if candidate {
+        let device = display::device_of_hmonitor(procs::hmonitor_of(hwnd)).unwrap_or_default();
+        LAST_FG.with(|c| {
+            let mut v = c.borrow_mut();
+            let changed = v.iter().find(|l| l.device == device).map(|l| l.exe != exe).unwrap_or(true);
+            if changed {
+                log::write(&format!("current game on {device}: {exe} (fullscreen={covers})"));
+            }
+            v.retain(|l| l.device != device);
+            v.push(LastFg { exe, hwnd, covers, device });
+        });
     }
 }
 
 /// The user changed `m` from `old_hz` to `m.hz`: let the engine remember it for the last game.
 fn manual_change(s: &mut State, m: &Monitor, old_hz: u32) {
-    let fg = LAST_FG.with(|c| c.borrow().as_ref().map(|l| {
+    // The current game on THIS monitor (a fullscreen app on another screen doesn't count).
+    let fg = LAST_FG.with(|c| c.borrow().iter().find(|l| l.device.eq_ignore_ascii_case(&m.device)).map(|l| {
         let alive = unsafe { IsWindow(l.hwnd) } != 0;
         Foreground {
             exe: l.exe.clone(),
@@ -181,6 +205,14 @@ fn manual_change(s: &mut State, m: &Monitor, old_hz: u32) {
         }
     }));
     let (acts, undo) = s.engine.on_manual_change(&m.state(), old_hz, m.hz, fg.as_ref(), &mut s.cfg);
+    log::write(&match &fg {
+        Some(f) => format!(
+            "manual change {} {}->{} Hz; current game {} (running={}, fullscreen={}, same monitor={}) -> {}",
+            m.name, old_hz, m.hz, f.exe, f.running, f.covers_monitor, f.monitor_id == m.id,
+            if undo.is_some() { "saved for game" } else { "not saved" }
+        ),
+        None => format!("manual change {} {}->{} Hz; no current game -> not saved", m.name, old_hz, m.hz),
+    });
     if let Some(u) = undo {
         s.undo = Some((u, Instant::now()));
     }
@@ -343,6 +375,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     match msg {
         WM_TIMER if wp == TIMER_ID => {
             with_state(tick);
+            recheck_foreground();
             0
         }
         WM_DISPLAYCHANGE => {
